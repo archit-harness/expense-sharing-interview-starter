@@ -84,6 +84,22 @@ class ExpenseSharingApiIntegrationTest {
     }
 
     @Test
+    void rejectsDuplicateGroupMembers() throws Exception {
+        Long adaId = createUserId("Ada Lovelace", "ada@example.com");
+
+        mockMvc.perform(post("/api/groups")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Goa Trip",
+                                  "memberIds": [%d, %d]
+                                }
+                                """.formatted(adaId, adaId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("memberIds must not contain duplicate ids"));
+    }
+
+    @Test
     void createsAndListsExpensesForGroup() throws Exception {
         Long adaId = createUserId("Ada Lovelace", "ada@example.com");
         Long graceId = createUserId("Grace Hopper", "grace@example.com");
@@ -154,6 +170,46 @@ class ExpenseSharingApiIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.description").value("description is required"))
                 .andExpect(jsonPath("$.fieldErrors.amount").value("amount must be at least 0.01"))
                 .andExpect(jsonPath("$.fieldErrors.participantUserIds").value("participantUserIds is required"));
+    }
+
+    @Test
+    void validatesExpenseAmountPrecision() throws Exception {
+        Long adaId = createUserId("Ada Lovelace", "ada@example.com");
+        Long graceId = createUserId("Grace Hopper", "grace@example.com");
+        Long groupId = createGroupId("Goa Trip", adaId, graceId);
+
+        mockMvc.perform(post("/api/groups/{groupId}/expenses", groupId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "description": "Dinner",
+                                  "amount": 10.005,
+                                  "paidByUserId": %d,
+                                  "participantUserIds": [%d, %d]
+                                }
+                                """.formatted(adaId, adaId, graceId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.amount").value("amount must have at most 10 integer digits and 2 decimal places"));
+    }
+
+    @Test
+    void rejectsDuplicateExpenseParticipants() throws Exception {
+        Long adaId = createUserId("Ada Lovelace", "ada@example.com");
+        Long graceId = createUserId("Grace Hopper", "grace@example.com");
+        Long groupId = createGroupId("Goa Trip", adaId, graceId);
+
+        mockMvc.perform(post("/api/groups/{groupId}/expenses", groupId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "description": "Dinner",
+                                  "amount": 1200,
+                                  "paidByUserId": %d,
+                                  "participantUserIds": [%d, %d]
+                                }
+                                """.formatted(adaId, graceId, graceId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("participantUserIds must not contain duplicate ids"));
     }
 
     private Long createUserId(String displayName, String email) throws Exception {

@@ -2,6 +2,7 @@ package com.architharness.expensesharing.group;
 
 import com.architharness.expensesharing.user.UserResponse;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 public record GroupResponse(
@@ -15,6 +16,7 @@ public record GroupResponse(
                 group.getId(),
                 group.getName(),
                 group.getMembers().stream()
+                        .sorted(Comparator.comparing(member -> member.getId()))
                         .map(UserResponse::from)
                         .toList(),
                 group.getCreatedAt()

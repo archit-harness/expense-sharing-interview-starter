@@ -31,6 +31,7 @@ public class ExpenseService {
         ExpenseGroup group = groupService.getEntity(groupId);
         AppUser paidBy = userService.getEntity(request.paidByUserId());
         ensureGroupMember(group, paidBy);
+        ensureUniqueIds(request.participantUserIds(), "participantUserIds");
 
         Set<AppUser> participants = new LinkedHashSet<>();
         for (Long participantId : request.participantUserIds()) {
@@ -53,7 +54,7 @@ public class ExpenseService {
     @Transactional(readOnly = true)
     public List<ExpenseResponse> listForGroup(Long groupId) {
         groupService.getEntity(groupId);
-        return expenseRepository.findByGroupId(groupId).stream()
+        return expenseRepository.findByGroupIdOrderByCreatedAtAscIdAsc(groupId).stream()
                 .map(ExpenseResponse::from)
                 .toList();
     }
@@ -67,6 +68,13 @@ public class ExpenseService {
                 .anyMatch(member -> member.getId().equals(user.getId()));
         if (!isMember) {
             throw new BadRequestException("User %d is not a member of group %d".formatted(user.getId(), group.getId()));
+        }
+    }
+
+    private static void ensureUniqueIds(List<Long> ids, String fieldName) {
+        Set<Long> uniqueIds = new LinkedHashSet<>(ids);
+        if (uniqueIds.size() != ids.size()) {
+            throw new BadRequestException("%s must not contain duplicate ids".formatted(fieldName));
         }
     }
 }
